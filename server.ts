@@ -64,7 +64,7 @@ import type {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.set('trust proxy', true);
   app.use(express.json({ limit: '1mb' }));
