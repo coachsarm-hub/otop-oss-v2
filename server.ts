@@ -3,6 +3,7 @@ import express from 'express';
 import path from 'path';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
+import { createAdminRouter } from './server/routes/admin.ts';
 import {
   KALASIN_DISTRICTS,
   OTOP_PRODUCT_CATEGORIES,
@@ -1343,72 +1344,7 @@ async function startServer() {
   });
 
   // Admin & Audit Routes (No automatic access to entrepreneur business requests!)
-  app.get('/api/admin/users', (req, res) => {
-    const user = resolveSessionUser(req);
-    if (!user || !['super_admin', 'system_admin', 'provincial_officer'].includes(user.role)) {
-      return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึงรายชื่อบัญชีผู้ใช้' });
-    }
-    return res.json({ users: usersStore });
-  });
-
-  app.patch('/api/admin/users/:id/scope', (req, res) => {
-    const user = resolveSessionUser(req);
-    if (!user || !['super_admin', 'system_admin'].includes(user.role)) {
-      return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบเท่านั้นที่ปรับปรุงสิทธิ์บัญชีได้' });
-    }
-    const target = usersStore.find((u) => u.id === req.params.id);
-    if (!target) return res.status(404).json({ error: 'ไม่พบบัญชีผู้ใช้' });
-
-    if (typeof req.body?.active === 'boolean') {
-      target.active = req.body.active;
-    }
-    if (req.body?.assignedDistrictCode) {
-      const district = KALASIN_DISTRICTS.find((d) => d.code === req.body.assignedDistrictCode);
-      if (!district) return res.status(400).json({ error: 'รหัสอำเภอไม่ถูกต้อง' });
-      target.assignedDistrictCode = district.code;
-      target.allowedDistrictCodes = [district.code];
-    }
-
-    appendAuditLog({
-      actorId: user.id,
-      actorName: user.displayName,
-      actorRole: user.role,
-      action: 'UPDATE_USER_SCOPE',
-      targetType: 'user_role',
-      targetId: target.id,
-      outcome: 'SUCCESS',
-      detail: `ปรับปรุงสิทธิ์/สถานะบัญชี ${target.displayName} (active=${target.active}, district=${target.assignedDistrictCode || '-'})`,
-    });
-
-    return res.json({ user: target });
-  });
-
-  app.get('/api/admin/audit-logs', (req, res) => {
-    const user = resolveSessionUser(req);
-    if (!user || !['super_admin', 'system_admin', 'provincial_officer'].includes(user.role)) {
-      return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึงบันทึก Audit Log' });
-    }
-    return res.json({ logs: auditLogsStore });
-  });
-
-  app.post('/api/admin/staging-dry-run', (req, res) => {
-    const user = resolveSessionUser(req);
-    if (!user || !['super_admin', 'system_admin', 'provincial_officer'].includes(user.role)) {
-      return res.status(403).json({ error: 'ไม่มีสิทธิ์รันการตรวจสอบ Staging Import' });
-    }
-    const report = generateStagingDryRunReport();
-    appendAuditLog({
-      actorId: user.id,
-      actorName: user.displayName,
-      actorRole: user.role,
-      action: 'STAGING_IMPORT_DRY_RUN',
-      targetType: 'staging_import',
-      targetId: 'snapshot-2569-12-03',
-      outcome: 'SUCCESS',
-      detail: `รัน dry-run ${report.totalRowsScanned} รายการ (พบต้องตรวจทาน ${report.flaggedDuplicateCandidates + report.flaggedInvalidDistrict + report.flaggedAbnormalDate} รายการ, autoMerged=0)`,
-    });
-    return res.json({ report });
-  });
+  app.use('/api/admin', createAdminRouter());
 
   // Vite dev middleware or static dist serving
   if (process.env.NODE_ENV !== 'production') {

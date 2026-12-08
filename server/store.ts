@@ -1,4 +1,10 @@
 import crypto from 'crypto';
+import {
+  flushPersistedStoreSync,
+  loadPersistedStore,
+  registerSnapshotProvider,
+  schedulePersistStore,
+} from './persistence.ts';
 import type {
   AuditLogEntry,
   District,
@@ -866,7 +872,12 @@ export function appendAuditLog(entry: Omit<AuditLogEntry, 'id' | 'timestamp'>): 
   if (auditLogsStore.length > 300) {
     auditLogsStore.pop();
   }
+  schedulePersistStore();
   return created;
+}
+
+export function persistStore(): void {
+  schedulePersistStore();
 }
 
 export function generateStagingDryRunReport(): StagingDryRunReport {
@@ -908,3 +919,34 @@ export function generateStagingDryRunReport(): StagingDryRunReport {
     ],
   };
 }
+
+registerSnapshotProvider(() => ({
+  version: 1,
+  savedAt: new Date().toISOString(),
+  users: usersStore,
+  enterprises: enterprisesStore,
+  requests: requestsStore,
+  knowledge: knowledgeStore,
+  auditLogs: auditLogsStore,
+}));
+
+const restored = loadPersistedStore({
+  usersStore,
+  enterprisesStore,
+  requestsStore,
+  knowledgeStore,
+  auditLogsStore,
+});
+
+if (restored) {
+  console.log('[store] Restored persisted data from disk.');
+}
+
+process.on('SIGINT', () => {
+  flushPersistedStoreSync();
+  process.exit(0);
+});
+process.on('SIGTERM', () => {
+  flushPersistedStoreSync();
+  process.exit(0);
+});
