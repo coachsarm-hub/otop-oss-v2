@@ -92,7 +92,7 @@ export async function queryApprovedKnowledgeRag(params: {
 
   const ai = getGeminiClient();
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     contents: prompt,
     config: {
       systemInstruction,
