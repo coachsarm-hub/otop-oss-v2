@@ -204,7 +204,50 @@ export const usersStore: UserAccount[] = [
     active: true,
     isSampleAccount: true,
   },
+  // Pilot / testing officer accounts (KSN01-KSN18 for 18 districts, KSN99 for provincial main admin)
+  ...KALASIN_DISTRICTS.map((d, idx) => {
+    const code = `KSN${String(idx + 1).padStart(2, '0')}`;
+    return {
+      id: `usr-pilot-${code.toLowerCase()}`,
+      username: code.toLowerCase(),
+      displayName: `เจ้าหน้าที่พัฒนาชุมชน อ.${d.nameTh} (${code})`,
+      role: 'district_officer' as const,
+      roleLabelTh: ROLE_LABELS.district_officer,
+      assignedDistrictCode: d.code,
+      allowedDistrictCodes: [d.code],
+      mfaRequired: true,
+      active: true,
+      isSampleAccount: true,
+    };
+  }),
+  {
+    id: 'usr-pilot-ksn99',
+    username: 'ksn99',
+    displayName: 'ผู้ดูแลระบบจังหวัดกาฬสินธุ์ (KSN99)',
+    role: 'system_admin',
+    roleLabelTh: ROLE_LABELS.system_admin,
+    allowedDistrictCodes: KALASIN_DISTRICTS.map((d) => d.code),
+    mfaRequired: true,
+    active: true,
+    isSampleAccount: true,
+  },
 ];
+
+export const PILOT_OFFICER_CODES: Record<string, string> = {
+  ksn99: 'KSN99',
+  ...Object.fromEntries(
+    KALASIN_DISTRICTS.map((_, idx) => {
+      const code = `KSN${String(idx + 1).padStart(2, '0')}`;
+      return [code.toLowerCase(), code];
+    })
+  ),
+};
+
+export function verifyPilotOfficerPassword(username: string, password: string): boolean {
+  const expected = PILOT_OFFICER_CODES[username.trim().toLowerCase()];
+  if (!expected) return false;
+  return password.trim().toUpperCase() === expected;
+}
 
 export const enterprisesStore: Enterprise[] = [
   {

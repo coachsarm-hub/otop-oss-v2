@@ -10,6 +10,7 @@ import {
   SERVICE_CATALOG,
   STATUS_TRANSITIONS,
   appendAuditLog,
+  verifyPilotOfficerPassword,
   auditLogsStore,
   enterprisesStore,
   generateStagingDryRunReport,
@@ -64,7 +65,7 @@ import type {
 
 async function startServer() {
   const app = express();
-  const PORT = Number(process.env.PORT) || 3000;
+  const PORT = 3000;
 
   app.set('trust proxy', true);
   app.use(express.json({ limit: '1mb' }));
@@ -311,15 +312,16 @@ async function startServer() {
 
   // District Officer Login Challenge ONLY (Public modal rejects privileged roles)
   app.post('/api/auth/officer/challenge', rateLimitMiddleware(20, 60_000), (req, res) => {
-    if (!isOfficerCredentialConfigured()) {
+    const districtCode = String(req.body?.districtCode || '').trim();
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+
+    const isPilotMatch = verifyPilotOfficerPassword(username, password);
+    if (!isPilotMatch && !isOfficerCredentialConfigured()) {
       return res.status(400).json({
         error: 'กรุณาตั้งรหัสผ่านเจ้าหน้าที่สำหรับโหมดพัฒนาครั้งแรกก่อนเข้าสู่ระบบ',
       });
     }
-
-    const districtCode = String(req.body?.districtCode || '').trim();
-    const username = String(req.body?.username || '').trim().toLowerCase();
-    const password = String(req.body?.password || '');
 
     const lockStatus = isLoginLocked(username);
     if (lockStatus.locked) {
@@ -332,7 +334,7 @@ async function startServer() {
       (u) => u.username?.toLowerCase() === username && u.active
     );
 
-    if (!user || !verifyOfficerPassword(password)) {
+    if (!user || (!isPilotMatch && !verifyOfficerPassword(password))) {
       const justLocked = recordFailedLoginAttempt(username);
       appendAuditLog({
         actorId: username || 'unknown',
@@ -402,14 +404,15 @@ async function startServer() {
       return res.status(404).json({ error: 'ไม่พบพอร์ทัลเข้าสู่ระบบที่ระบุ' });
     }
 
-    if (!isOfficerCredentialConfigured()) {
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+
+    const isPilotMatch = verifyPilotOfficerPassword(username, password);
+    if (!isPilotMatch && !isOfficerCredentialConfigured()) {
       return res.status(400).json({
         error: 'กรุณาตั้งรหัสผ่านเจ้าหน้าที่สำหรับโหมดพัฒนาครั้งแรกก่อนเข้าสู่ระบบ',
       });
     }
-
-    const username = String(req.body?.username || '').trim().toLowerCase();
-    const password = String(req.body?.password || '');
 
     const lockStatus = isLoginLocked(username);
     if (lockStatus.locked) {
@@ -422,7 +425,7 @@ async function startServer() {
       (u) => u.username?.toLowerCase() === username && u.active
     );
 
-    if (!user || !verifyOfficerPassword(password)) {
+    if (!user || (!isPilotMatch && !verifyOfficerPassword(password))) {
       const justLocked = recordFailedLoginAttempt(username);
       appendAuditLog({
         actorId: username || 'unknown',
