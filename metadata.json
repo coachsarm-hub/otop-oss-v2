@@ -1,0 +1,6 @@
+{
+  "name": "OTOP One Stop Service จังหวัดกาฬสินธุ์",
+  "description": "ระบบบริการเบ็ดเสร็จ ณ จุดเดียว (One Stop Service) สำหรับผู้ประกอบการ OTOP และเจ้าหน้าที่พัฒนาชุมชน จังหวัดกาฬสินธุ์",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
