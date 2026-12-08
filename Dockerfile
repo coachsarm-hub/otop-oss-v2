@@ -1,16 +1,14 @@
-FROM node:22-slim
+FROM node:22-alpine
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+COPY package.json ./
 RUN npm install --legacy-peer-deps
 
 COPY . .
 RUN npm run build
 
 ENV NODE_ENV=production
-ENV PORT=8080
+EXPOSE 3000
 
-EXPOSE 8080
-
-CMD ["npm", "run", "start"]
+CMD ["npm", "start"]
