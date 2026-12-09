@@ -221,7 +221,7 @@ export const usersStore: UserAccount[] = [
       roleLabelTh: ROLE_LABELS.district_officer,
       assignedDistrictCode: d.code,
       allowedDistrictCodes: [d.code],
-      mfaRequired: true,
+      mfaRequired: false,
       active: true,
       isSampleAccount: true,
     };
