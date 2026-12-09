@@ -193,8 +193,7 @@ export default function App() {
             }}
             onSelectServiceRequest={handleSelectServiceFromLanding}
             onNavigate={handleNavigate}
-            />
-          </Suspense>
+          />
         )}
 
         {route === 'chat' && (
