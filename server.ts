@@ -446,23 +446,26 @@ async function startServer() {
 
     clearFailedLoginAttempts(username);
     if (!user.mfaRequired) {
-      const session = createSession(user, true);
-      appendAuditLog({
-        actorId: user.id,
-        actorName: user.displayName,
-        actorRole: user.role,
-        action: 'OFFICER_DIRECT_LOGIN',
-        targetType: 'auth',
-        targetId: user.id,
-        outcome: 'SUCCESS',
-        detail: `เจ้าหน้าที่ ${user.username} เข้าสู่ระบบโดยตรง (ข้าม MFA ชั่วคราว)`,
-      });
-      return res.json({
-        directLogin: true,
-        token: session.token,
-        user,
-        mfaRequired: false,
-      });
+      const mfa = createMfaChallenge(user);
+      const verified = verifyMfaChallenge(mfa.challengeId, mfa.sandboxCode || '');
+      if (verified.ok && verified.token && verified.user) {
+        appendAuditLog({
+          actorId: user.id,
+          actorName: user.displayName,
+          actorRole: user.role,
+          action: 'OFFICER_DIRECT_LOGIN',
+          targetType: 'auth',
+          targetId: user.id,
+          outcome: 'SUCCESS',
+          detail: `เจ้าหน้าที่ ${user.username} เข้าสู่ระบบโดยตรง (ข้าม MFA ชั่วคราว)`,
+        });
+        return res.json({
+          directLogin: true,
+          token: verified.token,
+          user: verified.user,
+          mfaRequired: false,
+        });
+      }
     }
 
     const challenge = createMfaChallenge(user);
@@ -541,23 +544,26 @@ async function startServer() {
 
     clearFailedLoginAttempts(username);
     if (!user.mfaRequired) {
-      const session = createSession(user, true);
-      appendAuditLog({
-        actorId: user.id,
-        actorName: user.displayName,
-        actorRole: user.role,
-        action: 'OFFICER_DIRECT_LOGIN',
-        targetType: 'auth',
-        targetId: user.id,
-        outcome: 'SUCCESS',
-        detail: `เจ้าหน้าที่ ${user.username} เข้าสู่ระบบโดยตรง (ข้าม MFA ชั่วคราว)`,
-      });
-      return res.json({
-        directLogin: true,
-        token: session.token,
-        user,
-        mfaRequired: false,
-      });
+      const mfa = createMfaChallenge(user);
+      const verified = verifyMfaChallenge(mfa.challengeId, mfa.sandboxCode || '');
+      if (verified.ok && verified.token && verified.user) {
+        appendAuditLog({
+          actorId: user.id,
+          actorName: user.displayName,
+          actorRole: user.role,
+          action: 'OFFICER_DIRECT_LOGIN',
+          targetType: 'auth',
+          targetId: user.id,
+          outcome: 'SUCCESS',
+          detail: `เจ้าหน้าที่ ${user.username} เข้าสู่ระบบโดยตรง (ข้าม MFA ชั่วคราว)`,
+        });
+        return res.json({
+          directLogin: true,
+          token: verified.token,
+          user: verified.user,
+          mfaRequired: false,
+        });
+      }
     }
 
     const challenge = createMfaChallenge(user);

@@ -141,7 +141,7 @@ export function AuthModal({
       });
       if ((res as { directLogin?: boolean; token?: string; user?: UserAccount }).directLogin) {
         const direct = res as unknown as { token: string; user: UserAccount };
-        onSuccess(direct.token, direct.user);
+        onAuthenticated(direct.token, direct.user);
         return;
       }
       setChallenge({
