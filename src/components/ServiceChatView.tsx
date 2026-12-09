@@ -297,7 +297,7 @@ export function ServiceChatView({
               onClick={onOpenAuth}
               className="px-5 py-2.5 rounded-lg border border-[#1B2A4A] text-[#1B2A4A] text-sm font-semibold cursor-pointer"
             >
-              เข้าสู่ระบบเจ้าหน้าที่ / MFA
+              เข้าสู่ระบบเจ้าหน้าที่
             </button>
           </div>
         </div>
