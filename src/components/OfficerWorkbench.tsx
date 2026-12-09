@@ -256,6 +256,18 @@ export function OfficerWorkbench({
     }
   };
 
+  const handleReissueCredential = async (u: UserAccount) => {
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.reissueOfficerCredential(token, u.id);
+      setSuccessMsg(`ออก Credential ใหม่ให้ ${u.displayName} (สถานะ: รอยืนยันตัวตน) และบันทึก Audit Log แล้ว`);
+      loadScopedData();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'ไม่สามารถออก Credential ใหม่ได้');
+    }
+  };
+
   const handleRunStagingDryRun = async () => {
     setErrorMsg('');
     setSuccessMsg('');
@@ -821,17 +833,31 @@ export function OfficerWorkbench({
                         {u.assignedDistrictCode ? ` · อ.${u.assignedDistrictCode}` : ''}
                         {' · '}
                         {u.active ? 'เปิดใช้งาน' : 'ระงับสิทธิ์'}
+                        {u.accountStatus === 'pending_verification'
+                          ? ' · รอยืนยันตัวตน'
+                          : u.accountStatus === 'active'
+                          ? ' · ยืนยันตัวตนแล้ว'
+                          : ''}
                       </div>
                     </div>
                     {(currentUser.role === 'super_admin' || currentUser.role === 'system_admin') &&
                       u.id !== currentUser.id && (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleUser(u)}
-                        className="px-3 py-1 rounded border border-[#DFD3C3] text-xs font-medium hover:bg-[#FAF6EE] shrink-0 cursor-pointer"
-                      >
-                        {u.active ? 'ระงับบัญชี' : 'เปิดใช้งาน'}
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleReissueCredential(u)}
+                          className="px-3 py-1 rounded border border-[#DFD3C3] text-xs font-medium text-[#1B2A4A] hover:bg-[#FAF6EE] cursor-pointer"
+                        >
+                          ออก Credential ใหม่
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleUser(u)}
+                          className="px-3 py-1 rounded border border-[#DFD3C3] text-xs font-medium hover:bg-[#FAF6EE] cursor-pointer"
+                        >
+                          {u.active ? 'ระงับบัญชี' : 'เปิดใช้งาน'}
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
