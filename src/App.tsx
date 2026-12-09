@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { ExternalLink, Mail, MapPin, Phone, Printer, X } from 'lucide-react';
 import { api, type MetaResponse } from './lib/api';
 import { CddKalasinEmblem } from './components/KalasinEmblem';
@@ -10,12 +10,18 @@ import { ServicePickerView } from './components/ServicePickerView';
 import { ServiceChatView } from './components/ServiceChatView';
 import { ServiceRequestView } from './components/ServiceRequestView';
 import { TrackingView } from './components/TrackingView';
-import { OfficerWorkbench } from './components/OfficerWorkbench';
-import { KnowledgeRagView } from './components/KnowledgeRagView';
+const OfficerWorkbench = lazy(() =>
+  import('./components/OfficerWorkbench').then((m) => ({ default: m.OfficerWorkbench }))
+);
+const KnowledgeRagView = lazy(() =>
+  import('./components/KnowledgeRagView').then((m) => ({ default: m.KnowledgeRagView }))
+);
 import { MobileProfileView } from './components/MobileProfileView';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/PWAInstallBanner';
-import { BlueprintDocsView } from './components/BlueprintDocsView';
+const BlueprintDocsView = lazy(() =>
+  import('./components/BlueprintDocsView').then((m) => ({ default: m.BlueprintDocsView }))
+);
 import { StaffPortalLoginView, type StaffPortalKey } from './components/StaffPortalLoginView';
 
 function resolvePortalFromPath(pathname: string): StaffPortalKey | null {
@@ -187,7 +193,8 @@ export default function App() {
             }}
             onSelectServiceRequest={handleSelectServiceFromLanding}
             onNavigate={handleNavigate}
-          />
+            />
+          </Suspense>
         )}
 
         {route === 'chat' && (
@@ -227,13 +234,15 @@ export default function App() {
         )}
 
         {route === 'knowledge' && (
-          <KnowledgeRagView
+          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">กำลังโหลดคลังความรู้...</div>}>
+            <KnowledgeRagView
             meta={meta}
             publicDocs={publicDocs}
             currentUser={currentUser}
             token={token}
             onNavigate={handleNavigate}
-          />
+            />
+          </Suspense>
         )}
 
         {route === 'profile' && (
@@ -253,15 +262,21 @@ export default function App() {
         )}
 
         {route === 'workbench' && (
-          <OfficerWorkbench
-            meta={meta}
-            currentUser={currentUser}
-            token={token}
-            onOpenAuth={() => openAuthModal(true)}
-          />
+          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">กำลังโหลดระบบเจ้าหน้าที่...</div>}>
+            <OfficerWorkbench
+              meta={meta}
+              currentUser={currentUser}
+              token={token}
+              onOpenAuth={() => openAuthModal(true)}
+            />
+          </Suspense>
         )}
 
-        {route === 'blueprint' && <BlueprintDocsView />}
+        {route === 'blueprint' && (
+          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">กำลังโหลดเอกสารระบบ...</div>}>
+            <BlueprintDocsView />
+          </Suspense>
+        )}
       </main>
 
       <footer className="border-t border-[#DFD3C3] bg-[#FFFDF9] mt-12">

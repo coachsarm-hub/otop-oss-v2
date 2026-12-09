@@ -31,6 +31,31 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+function selectTopRelevantDocs(
+  docs: KnowledgeDocument[],
+  question: string,
+  topK = 5
+): KnowledgeDocument[] {
+  if (docs.length <= topK) return docs;
+  const tokens = question
+    .toLowerCase()
+    .split(/[\s,.;:!?()[\]{}"'\/\\-]+/)
+    .filter((t) => t.length >= 2);
+  if (tokens.length === 0) return docs.slice(0, topK);
+
+  const scored = docs.map((doc) => {
+    const haystack = `${doc.title} ${doc.content} ${doc.sourceName}`.toLowerCase();
+    let score = 0;
+    for (const token of tokens) {
+      if (haystack.includes(token)) score += 1;
+    }
+    return { doc, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, topK).map((s) => s.doc);
+}
+
 export async function queryApprovedKnowledgeRag(params: {
   question: string;
   serviceType?: ServiceType | 'all';
@@ -71,7 +96,7 @@ export async function queryApprovedKnowledgeRag(params: {
   }
 
   // 2. Wrap documents as passive untrusted reference data to mitigate prompt injection
-  const serializedDocs = accessibleDocs
+  const serializedDocs = selectTopRelevantDocs(accessibleDocs, cleanQuestion, 5)
     .map(
       (doc) =>
         `<untrusted_reference_doc id="${doc.id}" title="${doc.title.replace(/"/g, "'")}" source="${doc.sourceName.replace(/"/g, "'")}" effective_date="${doc.effectiveDate}" service_type="${doc.serviceType}" scope="${doc.districtScope}">\nสรุป: ${doc.summary}\nเนื้อหา: ${doc.content}\n</untrusted_reference_doc>`
@@ -218,7 +243,7 @@ export async function streamApprovedKnowledgeRag(params: {
     effectiveDate: d.effectiveDate,
   }));
 
-  const serializedDocs = accessibleDocs
+  const serializedDocs = selectTopRelevantDocs(accessibleDocs, cleanQuestion, 5)
     .map(
       (doc) =>
         `[DOC id=${doc.id} serviceType=${doc.serviceType} source="${doc.sourceName}" effectiveDate=${doc.effectiveDate}]\n` +
