@@ -501,6 +501,23 @@ export function issueDirectApplicantSession(input: {
   };
 }
 
+export function issueDirectSession(
+  user: UserAccount,
+  mfaVerified = false
+): { token: string; user: UserAccount } {
+  const token = crypto.randomBytes(32).toString('hex');
+  const now = Date.now();
+  sessions.set(token, {
+    token,
+    userId: user.id,
+    createdAt: now,
+    expiresAt: now + SESSION_TTL_MS,
+    mfaVerified,
+    revoked: false,
+  });
+  return { token, user };
+}
+
 export function verifyMfaAndIssueSession(
   challengeId: string,
   otpCode: string
