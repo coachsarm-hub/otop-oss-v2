@@ -11,6 +11,7 @@ import {
   SERVICE_CATALOG,
   STATUS_TRANSITIONS,
   appendAuditLog,
+  hashOfficerPassword,
   verifyPilotOfficerPassword,
   auditLogsStore,
   enterprisesStore,
@@ -155,6 +156,64 @@ async function startServer() {
   });
 
   // Server-generated arithmetic human challenge ("ไม่ใช่หุ่นยนต์")
+  app.post('/api/auth/officer/activate', rateLimitMiddleware(15, 60_000), (req, res) => {
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const currentPassword = String(req.body?.currentPassword || '').trim();
+    const newPassword = String(req.body?.newPassword || '').trim();
+    const displayName = String(req.body?.displayName || '').trim();
+    const email = String(req.body?.email || '').trim();
+    const phone = String(req.body?.phone || '').trim();
+
+    if (!username || !currentPassword || newPassword.length < 6 || !displayName || !email) {
+      return res.status(400).json({
+        error: 'กรุณากรอกรหัสผู้ใช้, รหัสผ่านเดิม/Passcode, รหัสผ่านใหม่อย่างน้อย 6 ตัวอักษร, ชื่อ-สกุล และอีเมลให้ครบถ้วน',
+      });
+    }
+
+    const user = usersStore.find((u) => u.username?.toLowerCase() === username);
+    if (!user) {
+      return res.status(404).json({ error: 'ไม่พบบัญชีเจ้าหน้าที่ในระบบ' });
+    }
+
+    const validPasscode =
+      process.env.OFFICER_PASSCODE && currentPassword === process.env.OFFICER_PASSCODE;
+    if (!validPasscode && !verifyPilotOfficerPassword(username, currentPassword)) {
+      return res.status(401).json({ error: 'รหัสผ่านเดิมหรือ Officer Passcode ไม่ถูกต้อง' });
+    }
+
+    user.displayName = displayName;
+    user.email = email;
+    if (phone) user.phone = phone;
+    user.passwordHash = hashOfficerPassword(newPassword);
+    user.mustChangePassword = false;
+    user.accountStatus = 'active';
+    user.active = true;
+    user.verifiedAt = new Date().toISOString();
+
+    appendAuditLog({
+      actorId: user.id,
+      actorName: user.displayName,
+      actorRole: user.role,
+      action: 'OFFICER_ACCOUNT_ACTIVATED',
+      targetType: 'user_role',
+      targetId: user.id,
+      outcome: 'SUCCESS',
+      detail: `เจ้าหน้าที่ ${username.toUpperCase()} ยืนยันตัวตนและตั้งรหัสผ่านใหม่เรียบร้อย (${email})`,
+    });
+
+    return res.json({
+      activated: true,
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        role: user.role,
+        accountStatus: user.accountStatus,
+        verifiedAt: user.verifiedAt,
+      },
+    });
+  });
+
   app.get('/api/security/human-challenge', rateLimitMiddleware(60, 60_000), (_req, res) => {
     return res.json(createHumanChallenge());
   });

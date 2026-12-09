@@ -249,8 +249,28 @@ export const PILOT_OFFICER_CODES: Record<string, string> = {
   ),
 };
 
+export function hashOfficerPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyOfficerPasswordHash(password: string, storedHash: string): boolean {
+  const [salt, keyHex] = storedHash.split(':');
+  if (!salt || !keyHex) return false;
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  const derivedBuf = crypto.scryptSync(password, salt, 64);
+  if (keyBuf.length !== derivedBuf.length) return false;
+  return crypto.timingSafeEqual(keyBuf, derivedBuf);
+}
+
 export function verifyPilotOfficerPassword(username: string, password: string): boolean {
-  const expected = PILOT_OFFICER_CODES[username.trim().toLowerCase()];
+  const cleanUser = username.trim().toLowerCase();
+  const user = usersStore.find((u) => u.username?.toLowerCase() === cleanUser);
+  if (user?.passwordHash) {
+    return verifyOfficerPasswordHash(password, user.passwordHash);
+  }
+  const expected = PILOT_OFFICER_CODES[cleanUser];
   if (!expected) return false;
   return password.trim().toUpperCase() === expected;
 }

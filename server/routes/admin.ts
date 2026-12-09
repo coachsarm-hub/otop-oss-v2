@@ -51,6 +51,37 @@ export function createAdminRouter(): Router {
     return res.json({ user: target });
   });
 
+  router.post('/users/:id/reissue-credential', (req, res) => {
+    const user = resolveSessionUser(req);
+    if (!user || !['super_admin', 'system_admin'].includes(user.role)) {
+      return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบเท่านั้นที่ออก Credential ใหม่ได้' });
+    }
+    const target = usersStore.find((u) => u.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'ไม่พบบัญชีผู้ใช้' });
+
+    target.passwordHash = undefined;
+    target.accountStatus = 'pending_verification';
+    target.mustChangePassword = true;
+    target.verifiedAt = undefined;
+
+    if (req.body?.role) {
+      target.role = req.body.role;
+    }
+
+    appendAuditLog({
+      actorId: user.id,
+      actorName: user.displayName,
+      actorRole: user.role,
+      action: 'REISSUE_OFFICER_CREDENTIAL',
+      targetType: 'user_role',
+      targetId: target.id,
+      outcome: 'SUCCESS',
+      detail: `ออก Credential ใหม่ให้บัญชี ${target.username || target.displayName} (สถานะ: pending_verification)`,
+    });
+
+    return res.json({ user: target });
+  });
+
   router.get('/audit-logs', (req, res) => {
     const user = resolveSessionUser(req);
     if (!user || !['super_admin', 'system_admin', 'provincial_officer'].includes(user.role)) {

@@ -52,6 +52,12 @@ export interface UserAccount {
   mfaRequired: boolean;
   active: boolean;
   isSampleAccount: boolean;
+  accountStatus?: 'pending_verification' | 'active' | 'suspended';
+  email?: string;
+  phone?: string;
+  passwordHash?: string;
+  mustChangePassword?: boolean;
+  verifiedAt?: string;
 }
 
 export interface Enterprise {

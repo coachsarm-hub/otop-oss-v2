@@ -502,4 +502,24 @@ export const api = {
 
   runStagingDryRun: (token: string) =>
     apiFetch<{ report: StagingDryRunReport }>('/api/admin/staging-dry-run', { method: 'POST' }, token),
+
+  activateOfficerAccount: (payload: {
+    username: string;
+    currentPassword: string;
+    newPassword: string;
+    displayName: string;
+    email: string;
+    phone?: string;
+  }) =>
+    apiFetch<{ activated: boolean; user: Partial<UserAccount> }>(
+      '/api/auth/officer/activate',
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  reissueOfficerCredential: (token: string, id: string, role?: UserAccount['role']) =>
+    apiFetch<{ user: UserAccount }>(
+      `/api/admin/users/${encodeURIComponent(id)}/reissue-credential`,
+      { method: 'POST', body: JSON.stringify(role ? { role } : {}) },
+      token
+    ),
 };
