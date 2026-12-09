@@ -139,6 +139,11 @@ export function AuthModal({
         username: officerUsername,
         password: officerPassword,
       });
+      if ((res as { directLogin?: boolean; token?: string; user?: UserAccount }).directLogin) {
+        const direct = res as unknown as { token: string; user: UserAccount };
+        onSuccess(direct.token, direct.user);
+        return;
+      }
       setChallenge({
         challengeId: res.challengeId,
         displayName: res.displayName,
