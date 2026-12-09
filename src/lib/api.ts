@@ -388,6 +388,70 @@ export const api = {
       token
     ),
 
+  streamChatMessage: async (
+    token: string,
+    payload: {
+      message: string;
+      serviceCategory: ServiceType | 'all';
+      history: Array<{ sender: 'user' | 'bot'; text: string }>;
+    },
+    handlers: {
+      onChunk: (text: string) => void;
+      onDone?: (meta: { citations?: RagQueryResponse['citations']; usedFallback?: boolean }) => void;
+    }
+  ) => {
+    const res = await fetch('/api/chat/stream', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok || !res.body) {
+      let errMsg = `HTTP ${res.status}`;
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data.error) errMsg = data.error;
+      } catch {
+        // ignore parse error
+      }
+      throw new Error(errMsg);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() || '';
+
+      for (const evt of events) {
+        const line = evt.split('\n').find((l) => l.startsWith('data: '));
+        if (!line) continue;
+        const parsed = JSON.parse(line.slice(6)) as {
+          type: 'chunk' | 'done' | 'error';
+          text?: string;
+          citations?: RagQueryResponse['citations'];
+          usedFallback?: boolean;
+          error?: string;
+        };
+        if (parsed.type === 'chunk' && parsed.text) {
+          handlers.onChunk(parsed.text);
+        } else if (parsed.type === 'done') {
+          handlers.onDone?.({ citations: parsed.citations, usedFallback: parsed.usedFallback });
+        } else if (parsed.type === 'error') {
+          throw new Error(parsed.error || 'เกิดข้อผิดพลาดในการสตรีมคำตอบ');
+        }
+      }
+    }
+  },
+
   completeServiceChat: (
     token: string,
     payload: {

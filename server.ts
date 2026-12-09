@@ -45,7 +45,7 @@ import {
   verifyOfficerPassword,
   type PortalKey,
 } from './server/rbac.ts';
-import { chatWithApprovedKnowledge, queryApprovedKnowledgeRag } from './server/rag.ts';
+import { chatWithApprovedKnowledge, queryApprovedKnowledgeRag, streamApprovedKnowledgeRag } from './server/rag.ts';
 import {
   appendServiceLogToSheetMirror,
   ensureEnterprisesSynced,
@@ -1072,6 +1072,58 @@ async function startServer() {
       return res.status(500).json({
         error: 'ไม่สามารถประมวลผลคำถามผ่านบริการ AI ได้ในขณะนี้ กรุณาตรวจสอบคีย์หรือใช้งานการค้นหาเอกสารโดยตรง',
       });
+    }
+  });
+
+  // 4-Service Grounded Chatbot Endpoint (Real-time SSE Streaming)
+  app.post('/api/chat/stream', rateLimitMiddleware(20, 60_000), async (req, res) => {
+    const user = resolveSessionUser(req);
+    if (!user) {
+      return res.status(401).json({
+        error: 'กรุณายืนยันตัวตนผู้ขอใช้บริการหรือเข้าสู่ระบบเจ้าหน้าที่ก่อนเริ่มสนทนาในแชทบอต',
+      });
+    }
+    const message = String(req.body?.message || '').trim();
+    const serviceCategory = (req.body?.serviceCategory || 'all') as ServiceType | 'all';
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+    const history = rawHistory
+      .filter(
+        (h: unknown): h is { sender: 'user' | 'bot'; text: string } =>
+          Boolean(h) &&
+          typeof h === 'object' &&
+          ((h as { sender?: string }).sender === 'user' ||
+            (h as { sender?: string }).sender === 'bot') &&
+          typeof (h as { text?: string }).text === 'string'
+      )
+      .slice(-8);
+
+    if (message.length < 2 || message.length > 1000) {
+      return res.status(400).json({ error: 'กรุณาพิมพ์ข้อความคำถาม 2 ถึง 1,000 ตัวอักษร' });
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    try {
+      const meta = await streamApprovedKnowledgeRag({
+        question: message,
+        serviceType: serviceCategory,
+        user,
+        history,
+        onChunk: (text) => {
+          res.write(`data: ${JSON.stringify({ type: 'chunk', text })}\n\n`);
+        },
+      });
+      res.write(`data: ${JSON.stringify({ type: 'done', ...meta })}\n\n`);
+    } catch (err) {
+      console.error('[Chat Stream Error]', err);
+      res.write(
+        `data: ${JSON.stringify({ type: 'error', error: 'ไม่สามารถประมวลผลคำตอบจากบริการ AI ได้ในขณะนี้' })}\n\n`
+      );
+    } finally {
+      res.end();
     }
   });
 

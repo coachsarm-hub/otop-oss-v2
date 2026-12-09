@@ -191,26 +191,46 @@ export function ServiceChatView({
     }
 
     setSending(true);
-    try {
-      const res = await api.sendChatMessage(token, {
-        message: content,
-        serviceCategory: activeService,
-        history: nextHistory.map((m) => ({ sender: m.sender, text: m.text })),
-      });
-      const botMsg: ServiceChatMessage = {
-        id: `b-${Date.now()}`,
+    const botMsgId = `b-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: botMsgId,
         sender: 'bot',
-        text:
-          res.answerTh +
-          (res.missingEvidenceNotice ? `\n\nหมายเหตุ: ${res.missingEvidenceNotice}` : ''),
+        text: '',
         serviceCategory: activeService,
-        citations: res.citations,
-        grounded: res.grounded,
+        citations: [],
+        grounded: true,
         timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, botMsg]);
+      },
+    ]);
+
+    try {
+      await api.streamChatMessage(
+        token,
+        {
+          message: content,
+          serviceCategory: activeService,
+          history: nextHistory.map((m) => ({ sender: m.sender, text: m.text })),
+        },
+        {
+          onChunk: (chunkText) => {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === botMsgId ? { ...m, text: m.text + chunkText } : m))
+            );
+          },
+          onDone: (meta) => {
+            if (meta.citations && meta.citations.length > 0) {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === botMsgId ? { ...m, citations: meta.citations } : m))
+              );
+            }
+          },
+        }
+      );
     } catch (err: unknown) {
       const errText = err instanceof Error ? err.message : 'ไม่สามารถส่งข้อความได้';
+      setMessages((prev) => prev.filter((m) => m.id !== botMsgId || m.text.length > 0));
       setChatError(errText);
     } finally {
       setSending(false);
