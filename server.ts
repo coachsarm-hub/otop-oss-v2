@@ -447,7 +447,7 @@ async function startServer() {
     clearFailedLoginAttempts(username);
     if (!user.mfaRequired) {
       const mfa = createMfaChallenge(user);
-      const verified = verifyMfaChallenge(mfa.challengeId, mfa.sandboxCode || '');
+      const verified = verifyMfaAndIssueSession(mfa.challengeId, mfa.sandboxCode || '');
       if (verified.ok && verified.token && verified.user) {
         appendAuditLog({
           actorId: user.id,
@@ -545,7 +545,7 @@ async function startServer() {
     clearFailedLoginAttempts(username);
     if (!user.mfaRequired) {
       const mfa = createMfaChallenge(user);
-      const verified = verifyMfaChallenge(mfa.challengeId, mfa.sandboxCode || '');
+      const verified = verifyMfaAndIssueSession(mfa.challengeId, mfa.sandboxCode || '');
       if (verified.ok && verified.token && verified.user) {
         appendAuditLog({
           actorId: user.id,
